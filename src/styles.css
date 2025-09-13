@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* 载入 汇文明朝体（放到 src/assets/fonts/ 目录，便于 Vite 处理与 GitHub Pages 子路径部署） */
+@font-face {
+  font-family: "HuiWenMincho";
+  src: url("./assets/fonts/HuiWenMincho.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --app-font: "HuiWenMincho", serif;
+}
+
+html, body, #app {
+  height: 100%;
+}
+
+body {
+  background: #f6f7f9;
+}
