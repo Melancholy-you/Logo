@@ -39,6 +39,16 @@ npm run build
 - 两端对齐：浏览器对纵排 `text-align: justify` 支持有限。
 - 导出清晰度：`pixelRatio: 2`，可调大以更清晰（占内存更高）。
 
+## 变更摘要（本次迭代）
+
+- 修复：导出 PNG 字体与预览不一致的问题（等待字体加载 + 内联字体 dataURL + 禁用回退渲染）。
+- 体验：预览容器使用 `box-sizing: border-box`，尺寸与设定一致。
+- 默认：画布 600×800，默认字号 35，重置按钮同步。
+- 命名：导出文件名采用 `YYYYMMDD-文本.png`，自动清理非法字符，空白转连字符，最长保留 20 字。
+- Pages：提供 GitHub Actions 工作流，推送到 `main` 自动构建并发布到 GitHub Pages。
+
+启用 Pages：仓库 Settings → Pages → Build and deployment → 选择 “GitHub Actions”。
+
 ## 目录结构
 
 ```

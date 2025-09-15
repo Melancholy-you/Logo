@@ -3,15 +3,15 @@ import { ref, computed } from 'vue'
 import * as htmlToImage from 'html-to-image'
 
 const text = ref('在这里输入你的文本…')
-const fontSize = ref(24)
+const fontSize = ref(35)
 const color = ref('#1d7738')
 const align = ref('center')
 const lineHeight = ref(1.5)
 const direction = ref('horizontal') // horizontal | vertical
 const bgType = ref('solid') // solid | gradient | image
 const bgColor = ref('#ffffff')
-const outW = ref(800)
-const outH = ref(600)
+const outW = ref(600)
+const outH = ref(800)
 
 const bgImageData = ref('') // 本地上传图片的 dataURL
 
@@ -52,32 +52,116 @@ const styleObj = computed(() => ({
 async function downloadPNG() {
   const node = previewRef.value
   if (!node) return
-  // 等待字体加载
-  if (document.fonts && document.fonts.ready) {
-    try { await document.fonts.ready } catch {}
+  // 确保字体加载完成，并显式加载目标字体族
+  try {
+    if (document.fonts?.load) {
+      await document.fonts.load('400 16px "HuiWenMincho"')
+    }
+    if (document.fonts?.ready) {
+      await document.fonts.ready
+    }
+  } catch {}
+
+  // 将字体以 dataURL 形式内联，避免跨源与 Canvas 污染问题
+  async function getFontDataUrl() {
+    const bases = [
+      '',
+      (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '',
+    ]
+    const names = ['HuiWenMincho.ttf', 'Huiwenmincho-improved.ttf']
+    const candidates = []
+    for (const base of bases) {
+      const clean = base?.replace(/\/$/, '') || ''
+      for (const n of names) {
+        candidates.push(`${clean ? clean + '/' : ''}fonts/${n}`)
+        candidates.push(`/fonts/${n}`)
+      }
+    }
+
+    for (const url of candidates) {
+      try {
+        const res = await fetch(url, { cache: 'force-cache' })
+        if (!res.ok) continue
+        const blob = await res.blob()
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader()
+          reader.onload = () => resolve(reader.result)
+          reader.onerror = reject
+          reader.readAsDataURL(blob)
+        })
+        return String(dataUrl)
+      } catch {
+        /* try next */
+      }
+    }
+    return ''
   }
+
+  const fontDataUrl = await getFontDataUrl()
+  const fontEmbedCSS = fontDataUrl
+    ? `@font-face{font-family:"HuiWenMincho";src:url("${fontDataUrl}") format("truetype");font-weight:400;font-style:normal;font-display:block;}`
+    : undefined
+
   const dataUrl = await htmlToImage.toPng(node, {
     pixelRatio: 2,
-    style: { fontFamily: 'var(--app-font)' },
+    style: { fontFamily: '"HuiWenMincho", serif' },
+    fontEmbedCSS,
+    skipFonts: false,
+    cacheBust: true,
   })
-  const a = document.createElement('a')
-  a.href = dataUrl
-  a.download = 'slogan.png'
-  a.click()
+  try {
+    const blob = await (await fetch(dataUrl)).blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = makeFileName()
+    a.rel = 'noopener'
+    document.body.appendChild(a)
+    a.click()
+    setTimeout(() => {
+      URL.revokeObjectURL(url)
+      a.remove()
+    }, 0)
+  } catch {
+    const a = document.createElement('a')
+    a.href = dataUrl
+    a.download = makeFileName()
+    a.rel = 'noopener'
+    a.click()
+  }
 }
 
 function resetAll() {
   text.value = '在这里输入你的文本…'
-  fontSize.value = 24
+  fontSize.value = 35
   color.value = '#1d7738'
   align.value = 'center'
   lineHeight.value = 1.5
   direction.value = 'horizontal'
   bgType.value = 'solid'
   bgColor.value = '#ffffff'
-  outW.value = 800
-  outH.value = 600
+  outW.value = 600
+  outH.value = 800
   bgImageData.value = ''
+}
+
+function makeFileName() {
+  const now = new Date()
+  const y = String(now.getFullYear())
+  const m = String(now.getMonth() + 1).padStart(2, '0')
+  const d = String(now.getDate()).padStart(2, '0')
+  const dateStr = `${y}${m}${d}` // 纯数字日期，便于按名称排序
+
+  let t = (text.value || '').replace(/[\n\r]+/g, ' ').trim()
+  // 移除非法字符并规范为连字符连接
+  t = t.replace(/[\\\/:*?"<>|]/g, '') // Windows 不允许的字符
+       .replace(/\s+/g, '-')            // 空白转为连字符
+       .replace(/-+/g, '-')              // 合并重复连字符
+       .replace(/^-+|-+$/g, '')          // 去除首尾连字符
+
+  if (t.length > 20) t = t.slice(0, 20)
+  if (!t) t = '图片'
+  return `${dateStr}-${t}.png`
 }
 
 function onPickBg(e) {
